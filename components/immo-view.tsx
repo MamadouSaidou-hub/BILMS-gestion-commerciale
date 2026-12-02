@@ -772,7 +772,15 @@ export function ImmoView() {
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                             <span className={`badge ${rentStatusBadge[payment?.status ?? 'unpaid']}`}>{rentStatusLabel[payment?.status ?? 'unpaid']}</span>
                             {payment?.status === 'paid' && (
-                              <Link href={`/immo/quittances/${payment.id}`} target="_blank" title="Quittance"><FileText size={13} color="var(--faint)" /></Link>
+                              <Link
+                                href={`/immo/quittances/${payment.id}`}
+                                target="_blank"
+                                title="Voir la quittance"
+                                className="btn-ghost"
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 8px' }}
+                              >
+                                <FileText size={13} /> Quittance
+                              </Link>
                             )}
                           </span>
                         )
