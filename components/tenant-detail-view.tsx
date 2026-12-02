@@ -7,6 +7,17 @@ import { AppShell } from '@/components/app-shell'
 import { Modal } from '@/components/modal'
 import { LoadError } from '@/components/load-error'
 import { fetchJson } from '@/lib/fetch-json'
+import { periodToFrenchLabel } from '@/lib/format'
+
+function periodRelativeTag(period: string): string | null {
+  const now = new Date()
+  const currentPeriod = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  if (period === currentPeriod) return 'Ce mois-ci'
+  const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+  const lastPeriod = `${lastMonthDate.getFullYear()}-${String(lastMonthDate.getMonth() + 1).padStart(2, '0')}`
+  if (period === lastPeriod) return 'Mois dernier'
+  return null
+}
 
 const leaseStatusLabel = { active: 'Actif', ended: 'Terminé' }
 const leaseStatusBadge = { active: 'badge-green', ended: 'badge-muted' }
@@ -369,17 +380,28 @@ export function TenantDetailView({ tenantId }: { tenantId: number }) {
                 <table className="data-table">
                   <thead><tr><th>Période</th><th>Montant</th><th>Statut</th><th></th></tr></thead>
                   <tbody>
-                    {lease.payments.map((payment) => (
-                      <tr key={payment.id}>
-                        <td data-label="Période">{payment.period}</td>
-                        <td data-label="Montant">{payment.amountFormatted}</td>
-                        <td data-label="Statut"><span className={`badge ${paymentStatusBadge[payment.status]}`}>{paymentStatusLabel[payment.status]}</span></td>
-                        <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <button type="button" className="btn-ghost" onClick={() => setEditingPayment({ leaseId: lease.id, payment })}><Pencil size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />Modifier</button>
-                          <button type="button" className="btn-ghost" onClick={() => setDeletingPayment({ leaseId: lease.id, payment })}><Trash2 size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />Supprimer</button>
-                        </td>
-                      </tr>
-                    ))}
+                    {lease.payments.map((payment) => {
+                      const relativeTag = periodRelativeTag(payment.period)
+                      return (
+                        <tr key={payment.id}>
+                          <td data-label="Période">
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                              {periodToFrenchLabel(payment.period)}
+                              {relativeTag && <span className="badge badge-blue">{relativeTag}</span>}
+                            </span>
+                          </td>
+                          <td data-label="Montant">{payment.amountFormatted}</td>
+                          <td data-label="Statut"><span className={`badge ${paymentStatusBadge[payment.status]}`}>{paymentStatusLabel[payment.status]}</span></td>
+                          <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            {payment.status === 'paid' && (
+                              <Link className="btn-ghost" href={`/immo/quittances/${payment.id}`} target="_blank" rel="noopener noreferrer"><FileText size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />Quittance</Link>
+                            )}
+                            <button type="button" className="btn-ghost" onClick={() => setEditingPayment({ leaseId: lease.id, payment })}><Pencil size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />Modifier</button>
+                            <button type="button" className="btn-ghost" onClick={() => setDeletingPayment({ leaseId: lease.id, payment })}><Trash2 size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />Supprimer</button>
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
                 {lease.payments.length === 0 && <p className="table-empty">Aucun loyer enregistré pour ce bail.</p>}

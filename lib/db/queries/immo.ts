@@ -212,7 +212,10 @@ export async function getTenantDetail(tenantId: number) {
       guarantorNationality: lease.guarantorNationality,
       guarantorCin: lease.guarantorCin,
       guarantorCinValidUntil: lease.guarantorCinValidUntil,
-      payments: leasePayments.map((payment) => ({ id: payment.id, period: payment.period, status: payment.status, amountFormatted: formatFcfa(payment.amount) })),
+      payments: leasePayments
+        .slice()
+        .sort((a, b) => b.period.localeCompare(a.period))
+        .map((payment) => ({ id: payment.id, period: payment.period, status: payment.status, amountFormatted: formatFcfa(payment.amount) })),
     }
   })
 
