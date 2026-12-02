@@ -7,6 +7,7 @@ import { AppShell } from '@/components/app-shell'
 import { Modal } from '@/components/modal'
 import { LoadError } from '@/components/load-error'
 import { fetchJson } from '@/lib/fetch-json'
+import { periodToFrenchLabel } from '@/lib/format'
 
 type Payment = { id: number; period: string; status: 'paid' | 'late' | 'unpaid'; amountFormatted: string }
 type ActiveLease = { id: number; tenantId: number; tenantName: string; tenantPhone: string | null; startDate: string; endDate: string; daysRemaining: number; monthlyRent: number; monthlyRentFormatted: string; depositAmount: number; depositAmountFormatted: string; payments: Payment[] }
@@ -604,7 +605,7 @@ function RecordRentForm({ lease, period, onSaved }: { lease: ActiveLease; period
   return (
     <form onSubmit={handleSubmit}>
       {error && <p className="form-error">{error}</p>}
-      <p className="section-subtitle">Loyer de base : <strong>{lease.monthlyRentFormatted}</strong> — période {period}.</p>
+      <p className="section-subtitle">Loyer de base : <strong>{lease.monthlyRentFormatted}</strong> — période {periodToFrenchLabel(period)}.</p>
       <div className="form-field">
         <label>Montant personnalisé (optionnel)</label>
         <input type="number" min="0" placeholder={String(lease.monthlyRent)} value={amount} onChange={(event) => setAmount(event.target.value)} />
@@ -632,6 +633,7 @@ export function ImmoView() {
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
   const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [period, setPeriod] = useState(currentPeriod())
 
   useEffect(() => {
     setLoading(true)
@@ -643,7 +645,11 @@ export function ImmoView() {
     fetchJson<{ tenants: TenantOption[] }>('/api/locataires').then((json) => setTenantOptions(json.tenants)).catch(() => {})
   }, [refreshKey])
 
-  const period = currentPeriod()
+  function shiftPeriod(delta: number) {
+    const [year, month] = period.split('-').map(Number)
+    const next = new Date(year, month - 1 + delta, 1)
+    setPeriod(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`)
+  }
 
   async function endLease(lease: ActiveLease) {
     // A lease with no deposit has nothing to settle — end it directly, no need to interrupt the
@@ -727,7 +733,21 @@ export function ImmoView() {
       )}
 
       <div className="toolbar-panel">
-        <p className="heading-subtitle">Période en cours : {period}</p>
+        <div className="date-range-row">
+          <button type="button" className="btn-ghost" onClick={() => shiftPeriod(-1)} title="Mois précédent">◀</button>
+          <input
+            type="month"
+            value={period}
+            onChange={(event) => event.target.value && setPeriod(event.target.value)}
+            style={{ border: '1px solid var(--border)', background: 'var(--card)', borderRadius: 6, height: 35, padding: '0 10px', color: 'var(--text)', fontSize: 11, fontWeight: 700 }}
+          />
+          <button type="button" className="btn-ghost" onClick={() => shiftPeriod(1)} title="Mois suivant">▶</button>
+          {period !== currentPeriod() && (
+            <button type="button" className="btn-ghost" onClick={() => setPeriod(currentPeriod())}>Aujourd’hui</button>
+          )}
+          <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, marginLeft: 4 }}>— Loyers de {periodToFrenchLabel(period)}</span>
+        </div>
+        <span className="toolbar-spacer" />
         <button className="btn-primary" onClick={() => setBuildingModalOpen(true)}><Plus size={14} /> Nouvel immeuble</button>
       </div>
 
@@ -740,7 +760,7 @@ export function ImmoView() {
           <div className="table-scroll">
             <table className="data-table">
               <thead>
-                <tr><th>Logement</th><th>Étage</th><th>Loyer</th><th>Statut</th><th>Locataire</th><th>Fin de bail</th><th>Caution</th><th>Loyer {period}</th><th></th></tr>
+                <tr><th>Logement</th><th>Étage</th><th>Loyer</th><th>Statut</th><th>Locataire</th><th>Fin de bail</th><th>Caution</th><th>Loyer {periodToFrenchLabel(period)}</th><th></th></tr>
               </thead>
               <tbody>
                 {building.units.map((unit) => (
