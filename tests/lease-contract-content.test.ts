@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildLeaseContractContent, type LeaseContractDetail } from '@/lib/lease-contract-content'
+import { buildLeaseContractContent, resolveContractDate, type LeaseContractDetail } from '@/lib/lease-contract-content'
 
 function baseLease(overrides: Partial<LeaseContractDetail> = {}): LeaseContractDetail {
   return {
@@ -64,5 +64,47 @@ describe('buildLeaseContractContent', () => {
     const withoutExtras = buildLeaseContractContent(baseLease({ unit: { label: 'Appt', floor: 1, description: null }, building: { name: 'B', address: 'A', servicesIncluded: null } }))
     const article1b = withoutExtras.articles.find((a) => a.title.includes('ARTICLE 1'))!
     expect(article1b.body).toHaveLength(1)
+  })
+
+  it('states the borehole repair guarantee and the parking reservation whatever the building services say', () => {
+    // Both clauses are standing contract terms, so they must hold even for a building that lists no
+    // services at all — the parking reserve in particular must not depend on servicesIncluded text.
+    const content = buildLeaseContractContent(baseLease({ building: { name: 'B', address: 'A', servicesIncluded: null } }))
+    const article5 = content.articles.find((a) => a.title.includes('ARTICLE 5'))!.body.join(' ')
+    expect(article5).toContain('réparation de toutes les pannes du forage')
+    expect(article5).toContain('phénomènes naturels')
+    expect(article5).toMatch(/aucune prise en charge de frais/i)
+    expect(article5).toMatch(/véhicule en panne ne peut y stationner/i)
+  })
+
+  it('forbids the pestle mortar and notices the quarterly plumbing/electrical inspection', () => {
+    const content = buildLeaseContractContent(baseLease())
+    const article6 = content.articles.find((a) => a.title.includes('ARTICLE 6'))!.body.join(' ')
+    expect(article6).toContain('mortier à piler')
+    expect(article6).toMatch(/incommoder le voisinage/i)
+
+    const article7 = content.articles.find((a) => a.title.includes('ARTICLE 7'))!.body.join(' ')
+    expect(article7).toMatch(/tous les trois \(03\) mois/i)
+    expect(article7).toMatch(/trois \(03\) jours à l’avance/i)
+  })
+})
+
+describe('resolveContractDate', () => {
+  const today = new Date('2026-12-25T10:00:00Z')
+
+  it('keeps a chosen date, including one in the past, so a contract can be dated when it was signed', () => {
+    expect(resolveContractDate('2026-03-15', today)).toBe('2026-03-15')
+    expect(resolveContractDate('2019-01-02', today)).toBe('2019-01-02')
+  })
+
+  it('falls back to today when the date is missing, malformed or not a real day', () => {
+    expect(resolveContractDate(undefined, today)).toBe('2026-12-25')
+    expect(resolveContractDate('', today)).toBe('2026-12-25')
+    expect(resolveContractDate('15/03/2026', today)).toBe('2026-12-25')
+    expect(resolveContractDate('2026-02-31', today)).toBe('2026-12-25')
+  })
+
+  it('takes the first value when the query string repeats the parameter', () => {
+    expect(resolveContractDate(['2026-03-15', '2026-04-01'], today)).toBe('2026-03-15')
   })
 })

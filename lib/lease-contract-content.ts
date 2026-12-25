@@ -35,7 +35,7 @@ export type LeaseContractDetail = {
   building: { name: string; address: string; servicesIncluded: string | null }
 }
 
-function formatDateFr(dateStr: string | null) {
+export function formatDateFr(dateStr: string | null) {
   if (!dateStr) return '____________________'
   const date = new Date(`${dateStr}T00:00:00Z`)
   if (Number.isNaN(date.getTime())) return dateStr
@@ -44,6 +44,21 @@ function formatDateFr(dateStr: string | null) {
 
 function blank(value: string | null | undefined, fallback = '____________________') {
   return value && value.trim() ? value : fallback
+}
+
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
+// The contract is often drawn up after the parties actually signed, so its date has to be free —
+// including in the past. Anything unusable falls back to today rather than leaving the deed undated.
+export function resolveContractDate(raw: string | string[] | undefined, today = new Date()) {
+  const value = Array.isArray(raw) ? raw[0] : raw
+  if (value && ISO_DATE_PATTERN.test(value)) {
+    // A day that does not exist still parses: JS rolls 2026-02-31 over to March 3rd. Only the
+    // round-trip back to ISO rejects it, so the deed never bears a date nobody chose.
+    const parsed = new Date(`${value}T00:00:00Z`)
+    if (!Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value) return value
+  }
+  return today.toISOString().slice(0, 10)
 }
 
 const durationWords: Record<number, string> = { 1: 'un (01) an', 2: 'deux (02) ans', 3: 'trois (03) ans' }
@@ -125,6 +140,8 @@ export function buildLeaseContractContent(lease: LeaseContractDetail) {
       body: [
         'Électricité : Système prépayé à la charge exclusive du Locataire.',
         'Eau : Usage responsable de l’eau de forage. Le Bailleur assure la disponibilité technique de la ressource.',
+        'NB : Le Bailleur assure et garantit la réparation de toutes les pannes du forage, à savoir la pompe et l’électricité. Sont exclus les cas de phénomènes naturels liés à la source et à la zone, entraînant des coupures temporaires d’eau. Dans ces situations, le Bailleur n’est tenu à aucune prise en charge de frais au profit des occupants, si ce n’est à titre de bonne volonté.',
+        'Stationnement : Les places de parking mises à disposition sont réservées aux véhicules en état de marche. Aucun véhicule en panne ne peut y stationner, le Bailleur pouvant avoir besoin de cet espace pour tout besoin nécessaire.',
         ...(lease.building.servicesIncluded ? [`Services inclus : ${lease.building.servicesIncluded}.`] : []),
       ],
     },
@@ -133,13 +150,16 @@ export function buildLeaseContractContent(lease: LeaseContractDetail) {
       body: [
         'Usage : Habitation exclusivement. Le respect du voisinage est impératif.',
         'Entretien : Le Locataire assure l’entretien courant. Les grosses réparations (toiture, structure) et les réseaux principaux (eau, électricité, assainissement) incombent au Bailleur.',
-        'Interdictions : Usage de charbon de bois, lavage de voitures dans la cour, et étendage de linge sur les garde-corps des balcons sont formellement interdits.',
+        'Interdictions : Usage de charbon de bois, lavage de voitures dans la cour, étendage de linge sur les garde-corps des balcons, ainsi que l’usage du mortier à piler et de tout matériel de cuisine susceptible d’incommoder le voisinage ou d’entraîner des dégradations du local, sont formellement interdits.',
         'Transformations : Aucune modification de la distribution des pièces ou travaux importants ne peut être faite sans l’accord écrit du Bailleur.',
       ],
     },
     {
       title: 'ARTICLE 7 : DROIT D’ACCÈS POUR TRAVAUX OU CONTRÔLE',
-      body: ['Le locataire doit permettre l’accès au logement pour travaux nécessaires ou contrôles techniques, après information préalable.'],
+      body: [
+        'Le locataire doit permettre l’accès au logement pour travaux nécessaires ou contrôles techniques, après information préalable.',
+        'Une inspection de l’ensemble des installations de plomberie et d’électricité est réalisée tous les trois (03) mois. Le Locataire en est averti trois (03) jours à l’avance.',
+      ],
     },
     {
       title: 'ARTICLE 8 : HYGIÈNE ET SALUBRITÉ',

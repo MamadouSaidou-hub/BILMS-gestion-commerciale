@@ -1,15 +1,16 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Download, Mail, MessageCircle, Printer } from 'lucide-react'
 import { companyInfo } from '@/lib/company-info'
-import { buildLeaseContractContent, type LeaseContractDetail } from '@/lib/lease-contract-content'
+import { buildLeaseContractContent, formatDateFr, type LeaseContractDetail } from '@/lib/lease-contract-content'
 import { drawInvoiceFooter, drawInvoiceHeader, INVOICE_MUTED, INVOICE_NAVY } from '@/lib/pdf-invoice'
 
 const LEFT = 14
 const PAGE_BOTTOM = 268 // leaves room for drawInvoiceFooter, which starts at y=278
 
-async function buildContractPdf(lease: LeaseContractDetail) {
+async function buildContractPdf(lease: LeaseContractDetail, contractDate: string) {
   const { jsPDF } = await import('jspdf')
   const content = buildLeaseContractContent(lease)
   const doc = new jsPDF()
@@ -66,11 +67,10 @@ async function buildContractPdf(lease: LeaseContractDetail) {
     y += 2
   }
 
-  const today = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
   ensureSpace(2)
   doc.setFontSize(9)
   doc.setTextColor(...INVOICE_MUTED)
-  doc.text(`Fait à Conakry, le ${today}, en ${content.signatureNames.length} exemplaires originaux.`, LEFT, y)
+  doc.text(`Fait à Conakry, le ${formatDateFr(contractDate)}, en ${content.signatureNames.length} exemplaires originaux.`, LEFT, y)
   y += 14
 
   const boxWidth = (maxWidth - (content.signatureLabels.length - 1) * 6) / content.signatureLabels.length
@@ -94,12 +94,23 @@ async function buildContractPdf(lease: LeaseContractDetail) {
   return doc
 }
 
-export function ContractActions({ lease }: { lease: LeaseContractDetail }) {
+export function ContractActions({ lease, contractDate }: { lease: LeaseContractDetail; contractDate: string }) {
   const [generating, setGenerating] = useState<'download' | 'email' | 'whatsapp' | null>(null)
   const [hint, setHint] = useState('')
+  const router = useRouter()
+
+  // The date lives in the URL rather than in component state: the "Fait à ... le ..." line is
+  // rendered on the server, so only a navigation can keep the printed page and the PDF in step.
+  function handleDateChange(value: string) {
+    const params = new URLSearchParams(window.location.search)
+    if (value) params.set('date', value)
+    else params.delete('date')
+    const query = params.toString()
+    router.replace(query ? `?${query}` : window.location.pathname, { scroll: false })
+  }
 
   async function downloadPdf() {
-    const doc = await buildContractPdf(lease)
+    const doc = await buildContractPdf(lease, contractDate)
     doc.save(`contrat-bail-${lease.tenant.name.replace(/\s+/g, '-').toLowerCase()}.pdf`)
   }
 
@@ -140,6 +151,15 @@ export function ContractActions({ lease }: { lease: LeaseContractDetail }) {
   return (
     <div className="invoice-actions-inner">
       {hint && <p style={{ fontSize: 10, color: 'var(--faint)', margin: 0, maxWidth: 320 }}>{hint}</p>}
+      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--faint)' }}>
+        Date du contrat
+        <input
+          type="date"
+          value={contractDate}
+          onChange={(event) => handleDateChange(event.target.value)}
+          style={{ fontSize: 11, padding: '4px 6px' }}
+        />
+      </label>
       <div className="invoice-actions-buttons">
         <button type="button" className="btn-secondary" disabled={generating !== null} onClick={handleShareEmail}>
           <Mail size={13} /> {generating === 'email' ? 'Préparation...' : 'E-mail'}

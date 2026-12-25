@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 import { getLeaseContractDetail } from '@/lib/db/queries'
 import { getSessionContext, isAdmin } from '@/lib/session'
 import { companyInfo } from '@/lib/company-info'
-import { buildLeaseContractContent } from '@/lib/lease-contract-content'
+import { buildLeaseContractContent, formatDateFr, resolveContractDate } from '@/lib/lease-contract-content'
 import { ContractActions } from './contract-actions'
 
 const NAVY = '#1a3c72'
@@ -10,7 +10,13 @@ const GOLD = '#c9952f'
 const MUTED = '#7d8ba0'
 const BORDER = '#e3e9f1'
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ date?: string | string[] }>
+}) {
   const { id } = await params
   const ctx = await getSessionContext()
   if (!ctx || !isAdmin(ctx)) notFound()
@@ -19,6 +25,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!lease) notFound()
 
   const content = buildLeaseContractContent(lease)
+  const contractDate = resolveContractDate((await searchParams).date)
 
   return (
     <div className="invoice-page">
@@ -67,7 +74,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           ))}
 
           <p style={{ fontSize: 10, color: MUTED, margin: '16px 0 20px' }}>
-            Fait à Conakry, le {new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}, en {content.signatureNames.length} exemplaires originaux.
+            Fait à Conakry, le {formatDateFr(contractDate)}, en {content.signatureNames.length} exemplaires originaux.
           </p>
 
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${content.signatureLabels.length}, 1fr)`, gap: 16 }}>
@@ -88,7 +95,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </div>
 
       <div className="print-hide invoice-actions-wrap">
-        <ContractActions lease={lease} />
+        <ContractActions lease={lease} contractDate={contractDate} />
       </div>
     </div>
   )
