@@ -31,21 +31,26 @@ async function buildContractPdf(lease: LeaseContractDetail, contractDate: string
     if (y + needed > PAGE_BOTTOM) newPage()
   }
 
+  // ensureSpace may start a new page, and drawing the footer leaves its own 7.5pt muted font behind.
+  // Both writers therefore apply their style *after* the possible break, or whatever lands first on
+  // a fresh page comes out in the footer's tiny grey type.
   function writeHeading(text: string) {
+    ensureSpace(1)
     doc.setFontSize(10.5)
     doc.setFont('helvetica', 'bold')
     doc.setTextColor(...INVOICE_NAVY)
-    ensureSpace(1)
     doc.text(text, LEFT, y)
     y += 6
     doc.setFont('helvetica', 'normal')
   }
 
   function writeParagraph(text: string) {
+    // The size has to be set before splitting too: splitTextToSize measures against the current font.
     doc.setFontSize(9.5)
-    doc.setTextColor(60, 70, 86)
     const lines = doc.splitTextToSize(text, maxWidth) as string[]
     ensureSpace(lines.length)
+    doc.setFontSize(9.5)
+    doc.setTextColor(60, 70, 86)
     doc.text(lines, LEFT, y)
     y += lines.length * 4.6 + 2
   }
