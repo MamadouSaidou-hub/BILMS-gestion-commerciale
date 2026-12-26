@@ -387,7 +387,7 @@ export function TenantDetailView({ tenantId }: { tenantId: number }) {
                       <td data-label="Statut"><span className={`badge ${leaseStatusBadge[lease.status]}`}>{leaseStatusLabel[lease.status]}</span></td>
                       <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         <Link className="btn-ghost" href={`/immo/baux/${lease.id}/contrat`} target="_blank" rel="noopener noreferrer"><FileText size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />Contrat</Link>
-                        <button type="button" className="btn-ghost" onClick={() => setEditingLease(lease)}><Pencil size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />Garant</button>
+                        <button type="button" className="btn-ghost" onClick={() => setEditingLease(lease)}><Pencil size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />Modifier</button>
                       </td>
                     </tr>
                   ))}
@@ -437,7 +437,7 @@ export function TenantDetailView({ tenantId }: { tenantId: number }) {
             <EditTenantBioForm tenant={tenant} onSaved={() => { setEditingBio(false); setRefreshKey((key) => key + 1) }} />
           </Modal>
 
-          <Modal open={editingLease !== null} onClose={() => setEditingLease(null)} title="Garant & conditions du bail" subtitle={editingLease ? `${editingLease.unitLabel} — ${editingLease.buildingName}` : ''}>
+          <Modal open={editingLease !== null} onClose={() => setEditingLease(null)} title="Modifier le bail" subtitle={editingLease ? `${editingLease.unitLabel} — ${editingLease.buildingName}` : ''}>
             {editingLease && <EditLeaseTermsForm lease={editingLease} onSaved={() => { setEditingLease(null); setRefreshKey((key) => key + 1) }} />}
           </Modal>
 
