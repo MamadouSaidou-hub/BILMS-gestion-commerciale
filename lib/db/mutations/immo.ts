@@ -1,7 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { db } from '../client'
 import { buildingExpenses, buildings, leaseRenewals, leases, rentPayments, tenants, units } from '../schema'
-import { addMonths, isValidDateString, shiftDateRange } from '@/lib/dates'
+import { addMonths, daysBetween, isValidDateString } from '@/lib/dates'
 import { writeAuditLog, type Actor } from './audit'
 
 type TenantBioInput = {
@@ -287,13 +287,28 @@ export async function updateLeaseContractTerms(
   return updated
 }
 
-// Correcting the start date of a lease already signed (wrong date keyed in, contract signed later
-// than recorded...). The end date slides by the same number of days instead of being recomputed
-// from durationMonths, so the months added by renewLease() survive the correction. Rent payments
-// are untouched: they are stored against an explicit period ("2026-11"), never derived from here.
-export async function updateLeaseStartDate(leaseId: number, startDate: string, actor: Actor, reason?: string) {
-  if (!isValidDateString(startDate)) {
+// Correcting the term of a lease already signed: a start date keyed in wrong, an end date to
+// stretch, or a declared duration that no longer matches what was agreed. All three are written
+// exactly as given — nothing is recomputed here, because a renewed lease legitimately runs longer
+// than its declared duration, and guessing either way would quietly contradict the other field.
+// Rent payments are untouched: they are stored against an explicit period ("2026-11").
+export async function updateLeaseTerm(
+  leaseId: number,
+  input: { startDate: string; endDate: string; durationMonths: number },
+  actor: Actor,
+  reason?: string,
+) {
+  if (!isValidDateString(input.startDate)) {
     throw new Error('Date de début invalide.')
+  }
+  if (!isValidDateString(input.endDate)) {
+    throw new Error('Date de fin invalide.')
+  }
+  if (daysBetween(input.startDate, input.endDate) <= 0) {
+    throw new Error('La date de fin doit être postérieure à la date de début.')
+  }
+  if (!Number.isInteger(input.durationMonths) || input.durationMonths <= 0) {
+    throw new Error('La durée du bail doit être un nombre de mois supérieur à zéro.')
   }
 
   return db.transaction(async (tx) => {
@@ -301,16 +316,19 @@ export async function updateLeaseStartDate(leaseId: number, startDate: string, a
     if (!existing) {
       throw new Error('Bail introuvable.')
     }
-    // The edit form posts the start date on every save, so an unchanged one must stay a no-op —
-    // otherwise each tweak to the notice period or the guarantor would log a phantom date change.
-    if (existing.startDate === startDate) {
+    // The edit form posts these on every save, so an unchanged term must stay a no-op — otherwise
+    // each tweak to the notice period or the guarantor would log a phantom change of dates.
+    if (
+      existing.startDate === input.startDate &&
+      existing.endDate === input.endDate &&
+      existing.durationMonths === input.durationMonths
+    ) {
       return existing
     }
 
-    const shifted = shiftDateRange(existing.startDate, existing.endDate, startDate)
     const [updated] = await tx
       .update(leases)
-      .set({ startDate: shifted.startDate, endDate: shifted.endDate })
+      .set({ startDate: input.startDate, endDate: input.endDate, durationMonths: input.durationMonths })
       .where(eq(leases.id, leaseId))
       .returning()
 

@@ -45,7 +45,7 @@ export {
   renewLease,
   updateLeaseRent,
   updateLeaseContractTerms,
-  updateLeaseStartDate,
+  updateLeaseTerm,
   recordBuildingExpense,
   updateBuildingExpense,
   deleteBuildingExpense,

@@ -8,8 +8,7 @@ import { Modal } from '@/components/modal'
 import { LoadError } from '@/components/load-error'
 import { fetchJson } from '@/lib/fetch-json'
 import { periodToFrenchLabel } from '@/lib/format'
-import { isValidDateString, shiftDateRange } from '@/lib/dates'
-import { formatDateFr } from '@/lib/lease-contract-content'
+import { addMonths, isValidDateString, shiftDateRange } from '@/lib/dates'
 
 function periodRelativeTag(period: string): string | null {
   const now = new Date()
@@ -130,6 +129,8 @@ function EditTenantBioForm({ tenant, onSaved }: { tenant: TenantDetail; onSaved:
 
 function EditLeaseTermsForm({ lease, onSaved }: { lease: Lease; onSaved: () => void }) {
   const [startDate, setStartDate] = useState(lease.startDate)
+  const [endDate, setEndDate] = useState(lease.endDate)
+  const [durationMonths, setDurationMonths] = useState(String(lease.durationMonths))
   const [noticeMonths, setNoticeMonths] = useState(String(lease.noticeMonths))
   const [latePenaltyPct, setLatePenaltyPct] = useState(String(lease.latePenaltyPct))
   const [guarantorName, setGuarantorName] = useState(lease.guarantorName ?? '')
@@ -142,9 +143,22 @@ function EditLeaseTermsForm({ lease, onSaved }: { lease: Lease; onSaved: () => v
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  // Mirrors the server: the end date slides by the same span, so renewals already granted survive.
-  const startDateChanged = isValidDateString(startDate) && startDate !== lease.startDate
-  const previewEndDate = startDateChanged ? shiftDateRange(lease.startDate, lease.endDate, startDate).endDate : lease.endDate
+  // Moving the start drags the end along by the same span, so a correction keeps the months a
+  // renewal granted. It is only a convenience: the end date stays editable right after.
+  function handleStartDateChange(value: string) {
+    if (isValidDateString(value) && isValidDateString(startDate) && isValidDateString(endDate)) {
+      setEndDate(shiftDateRange(startDate, endDate, value).endDate)
+    }
+    setStartDate(value)
+  }
+
+  // A renewed lease legitimately runs longer than the duration written on its contract, so this
+  // only states the discrepancy instead of forbidding it.
+  const months = Number(durationMonths)
+  const durationMatchesDates =
+    !isValidDateString(startDate) || !isValidDateString(endDate) || !Number.isFinite(months) || months <= 0
+      ? true
+      : addMonths(startDate, months) === endDate
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -156,6 +170,8 @@ function EditLeaseTermsForm({ lease, onSaved }: { lease: Lease; onSaved: () => v
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           startDate,
+          endDate,
+          durationMonths,
           noticeMonths,
           latePenaltyPct,
           guarantorName,
@@ -186,19 +202,30 @@ function EditLeaseTermsForm({ lease, onSaved }: { lease: Lease; onSaved: () => v
       <div className="form-row">
         <div className="form-field">
           <label>Date de début</label>
-          <input required type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+          <input required type="date" value={startDate} onChange={(event) => handleStartDateChange(event.target.value)} />
         </div>
         <div className="form-field">
           <label>Date de fin</label>
-          <input type="date" value={previewEndDate} disabled readOnly />
+          <input required type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
         </div>
       </div>
-      {startDateChanged && (
-        <p className="form-hint">
-          La date de fin suit le même décalage : <strong>{formatDateFr(lease.endDate)}</strong> → <strong>{formatDateFr(previewEndDate)}</strong>.
-          Les loyers déjà enregistrés ne changent pas.
-        </p>
-      )}
+      <div className="form-row">
+        <div className="form-field">
+          <label>Durée du contrat (mois)</label>
+          <input required type="number" min="1" step="1" value={durationMonths} onChange={(event) => setDurationMonths(event.target.value)} />
+        </div>
+        <div className="form-field" />
+      </div>
+      <p className="form-hint">
+        La durée est ce que le contrat imprime (« une durée de deux (02) ans »). Déplacer la date de début entraîne
+        la date de fin du même écart, que tu peux ensuite corriger à la main.
+        {!durationMatchesDates && (
+          <>
+            {' '}<strong>Ici la durée saisie ne couvre pas l’écart entre les deux dates</strong> — normal pour un bail
+            renouvelé, dont le terme dépasse la durée d’origine.
+          </>
+        )}
+      </p>
       <div className="form-row">
         <div className="form-field"><label>Préavis (mois)</label><input required type="number" min="1" value={noticeMonths} onChange={(event) => setNoticeMonths(event.target.value)} /></div>
         <div className="form-field"><label>Pénalité de retard (%)</label><input required type="number" min="0" value={latePenaltyPct} onChange={(event) => setLatePenaltyPct(event.target.value)} /></div>
