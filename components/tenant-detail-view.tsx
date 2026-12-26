@@ -131,6 +131,7 @@ function EditLeaseTermsForm({ lease, onSaved }: { lease: Lease; onSaved: () => v
   const [startDate, setStartDate] = useState(lease.startDate)
   const [endDate, setEndDate] = useState(lease.endDate)
   const [durationMonths, setDurationMonths] = useState(String(lease.durationMonths))
+  const [depositAmount, setDepositAmount] = useState(String(lease.depositAmount))
   const [noticeMonths, setNoticeMonths] = useState(String(lease.noticeMonths))
   const [latePenaltyPct, setLatePenaltyPct] = useState(String(lease.latePenaltyPct))
   const [guarantorName, setGuarantorName] = useState(lease.guarantorName ?? '')
@@ -172,6 +173,7 @@ function EditLeaseTermsForm({ lease, onSaved }: { lease: Lease; onSaved: () => v
           startDate,
           endDate,
           durationMonths,
+          depositAmount,
           noticeMonths,
           latePenaltyPct,
           guarantorName,
@@ -214,7 +216,10 @@ function EditLeaseTermsForm({ lease, onSaved }: { lease: Lease; onSaved: () => v
           <label>Durée du contrat (mois)</label>
           <input required type="number" min="1" step="1" value={durationMonths} onChange={(event) => setDurationMonths(event.target.value)} />
         </div>
-        <div className="form-field" />
+        <div className="form-field">
+          <label>Caution (GNF)</label>
+          <input required type="number" min="0" step="1" value={depositAmount} onChange={(event) => setDepositAmount(event.target.value)} />
+        </div>
       </div>
       <p className="form-hint">
         La durée est ce que le contrat imprime (« une durée de deux (02) ans »). Déplacer la date de début entraîne

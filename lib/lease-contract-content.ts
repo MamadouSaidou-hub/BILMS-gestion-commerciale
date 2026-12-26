@@ -57,15 +57,27 @@ export function resolveContractDate(raw: string | string[] | undefined, today = 
   return today.toISOString().slice(0, 10)
 }
 
-const durationWords: Record<number, string> = { 1: 'un (01) an', 2: 'deux (02) ans', 3: 'trois (03) ans' }
+const NUMBER_WORDS = [
+  'zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze',
+  'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt',
+  'vingt et un', 'vingt-deux', 'vingt-trois', 'vingt-quatre',
+]
+
+// French deeds spell the figure out and repeat it in digits — "trois (03) ans". Covers any term
+// the landlord cares to type, so an unusual duration still reads like the rest of the contract
+// instead of falling back to a bare numeral.
+function spellNumber(value: number) {
+  const word = NUMBER_WORDS[value]
+  return word ? `${word} (${String(value).padStart(2, '0')})` : String(value)
+}
+
 function monthsToYearsLabel(months: number) {
   if (months % 12 === 0) {
     const years = months / 12
-    return durationWords[years] ?? `${years} ans`
+    return `${spellNumber(years)} ${years === 1 ? 'an' : 'ans'}`
   }
-  return `${months} mois`
+  return `${spellNumber(months)} mois`
 }
-const monthsLabel: Record<number, string> = { 1: 'un (01) mois', 2: 'deux (02) mois', 3: 'trois (03) mois' }
 
 export function buildLeaseContractContent(lease: LeaseContractDetail) {
   const floorLabel = lease.unit.floor === 0 ? 'rez-de-chaussée' : `${lease.unit.floor}${lease.unit.floor === 1 ? 'er' : 'ème'} étage`
@@ -114,7 +126,7 @@ export function buildLeaseContractContent(lease: LeaseContractDetail) {
       title: 'ARTICLE 2 : DURÉE ET PRÉAVIS',
       body: [
         `Le présent bail est conclu pour une durée de ${monthsToYearsLabel(lease.durationMonths)} à compter du ${formatDateFr(lease.startDate)}, renouvelable par tacite reconduction.`,
-        `Congé : Chaque partie peut mettre fin au contrat moyennant un préavis de ${monthsLabel[lease.noticeMonths] ?? `${lease.noticeMonths} mois`} notifié par écrit.`,
+        `Congé : Chaque partie peut mettre fin au contrat moyennant un préavis de ${spellNumber(lease.noticeMonths)} mois notifié par écrit.`,
       ],
     },
     {

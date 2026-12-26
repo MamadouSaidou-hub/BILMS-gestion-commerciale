@@ -48,6 +48,23 @@ describe('buildLeaseContractContent', () => {
     expect(article3.body.join(' ')).toContain('5%')
   })
 
+  it('spells out any term the landlord types, not just the three it used to know', () => {
+    const article2 = (months: number, notice: number) =>
+      buildLeaseContractContent(baseLease({ durationMonths: months, noticeMonths: notice }))
+        .articles.find((a) => a.title.includes('ARTICLE 2'))!
+        .body.join(' ')
+
+    expect(article2(12, 3)).toContain('un (01) an')
+    expect(article2(24, 3)).toContain('deux (02) ans')
+    // Four years and an 18-month term used to fall back to bare numerals ("4 ans", "18 mois"),
+    // which reads nothing like the rest of a deed.
+    expect(article2(48, 6)).toContain('quatre (04) ans')
+    expect(article2(18, 1)).toContain('dix-huit (18) mois')
+    expect(article2(12, 6)).toContain('préavis de six (06) mois')
+    // Beyond the words it knows, a bare numeral is still better than inventing one.
+    expect(article2(37, 3)).toContain('37 mois')
+  })
+
   it('states no deposit is required when depositAmount is 0', () => {
     const content = buildLeaseContractContent(baseLease({ depositAmount: 0 }))
     const article3 = content.articles.find((a) => a.title.includes('ARTICLE 3'))!

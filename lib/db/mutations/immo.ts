@@ -346,6 +346,39 @@ export async function updateLeaseTerm(
   })
 }
 
+// The deposit was previously fixed at signing with no way back, so a figure keyed in wrong stayed
+// wrong for the life of the lease — and it is the amount endLease() later settles against.
+// Audited like every other money correction.
+export async function updateLeaseDeposit(leaseId: number, depositAmount: number, actor: Actor, reason?: string) {
+  if (!Number.isFinite(depositAmount) || depositAmount < 0) {
+    throw new Error('La caution ne peut pas être négative.')
+  }
+
+  return db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(leases).where(eq(leases.id, leaseId)).for('update')
+    if (!existing) {
+      throw new Error('Bail introuvable.')
+    }
+    if (existing.depositAmount === depositAmount) {
+      return existing
+    }
+
+    const [updated] = await tx.update(leases).set({ depositAmount }).where(eq(leases.id, leaseId)).returning()
+
+    await writeAuditLog(tx, {
+      entityType: 'lease',
+      entityId: leaseId,
+      action: 'update',
+      actor,
+      reason,
+      beforeData: existing,
+      afterData: updated,
+    })
+
+    return updated
+  })
+}
+
 export async function renewLease(leaseId: number, additionalMonths: number, input: { date?: string | null } = {}) {
   if (additionalMonths <= 0) {
     throw new Error('Le nombre de mois doit être supérieur à zéro.')

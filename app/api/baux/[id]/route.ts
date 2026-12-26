@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { updateLeaseContractTerms, updateLeaseTerm } from '@/lib/db/mutations'
+import { updateLeaseContractTerms, updateLeaseDeposit, updateLeaseTerm } from '@/lib/db/mutations'
 import { toApiErrorMessage } from '@/lib/api-error'
 import { getSessionContext, isAdmin } from '@/lib/session'
 
@@ -31,6 +31,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         { userId: ctx.userId, userName: ctx.userName },
         reason,
       )
+    }
+
+    if (body.depositAmount !== undefined && body.depositAmount !== '') {
+      const reason = typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim() : undefined
+      await updateLeaseDeposit(leaseId, Number(body.depositAmount), { userId: ctx.userId, userName: ctx.userName }, reason)
     }
 
     const lease = await updateLeaseContractTerms(leaseId, {
