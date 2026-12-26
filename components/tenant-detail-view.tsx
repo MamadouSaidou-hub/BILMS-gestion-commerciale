@@ -8,6 +8,8 @@ import { Modal } from '@/components/modal'
 import { LoadError } from '@/components/load-error'
 import { fetchJson } from '@/lib/fetch-json'
 import { periodToFrenchLabel } from '@/lib/format'
+import { isValidDateString, shiftDateRange } from '@/lib/dates'
+import { formatDateFr } from '@/lib/lease-contract-content'
 
 function periodRelativeTag(period: string): string | null {
   const now = new Date()
@@ -127,6 +129,7 @@ function EditTenantBioForm({ tenant, onSaved }: { tenant: TenantDetail; onSaved:
 }
 
 function EditLeaseTermsForm({ lease, onSaved }: { lease: Lease; onSaved: () => void }) {
+  const [startDate, setStartDate] = useState(lease.startDate)
   const [noticeMonths, setNoticeMonths] = useState(String(lease.noticeMonths))
   const [latePenaltyPct, setLatePenaltyPct] = useState(String(lease.latePenaltyPct))
   const [guarantorName, setGuarantorName] = useState(lease.guarantorName ?? '')
@@ -139,6 +142,10 @@ function EditLeaseTermsForm({ lease, onSaved }: { lease: Lease; onSaved: () => v
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
+  // Mirrors the server: the end date slides by the same span, so renewals already granted survive.
+  const startDateChanged = isValidDateString(startDate) && startDate !== lease.startDate
+  const previewEndDate = startDateChanged ? shiftDateRange(lease.startDate, lease.endDate, startDate).endDate : lease.endDate
+
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     setError('')
@@ -148,6 +155,7 @@ function EditLeaseTermsForm({ lease, onSaved }: { lease: Lease; onSaved: () => v
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          startDate,
           noticeMonths,
           latePenaltyPct,
           guarantorName,
@@ -175,6 +183,22 @@ function EditLeaseTermsForm({ lease, onSaved }: { lease: Lease; onSaved: () => v
   return (
     <form onSubmit={handleSubmit}>
       {error && <p className="form-error">{error}</p>}
+      <div className="form-row">
+        <div className="form-field">
+          <label>Date de début</label>
+          <input required type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+        </div>
+        <div className="form-field">
+          <label>Date de fin</label>
+          <input type="date" value={previewEndDate} disabled readOnly />
+        </div>
+      </div>
+      {startDateChanged && (
+        <p className="form-hint">
+          La date de fin suit le même décalage : <strong>{formatDateFr(lease.endDate)}</strong> → <strong>{formatDateFr(previewEndDate)}</strong>.
+          Les loyers déjà enregistrés ne changent pas.
+        </p>
+      )}
       <div className="form-row">
         <div className="form-field"><label>Préavis (mois)</label><input required type="number" min="1" value={noticeMonths} onChange={(event) => setNoticeMonths(event.target.value)} /></div>
         <div className="form-field"><label>Pénalité de retard (%)</label><input required type="number" min="0" value={latePenaltyPct} onChange={(event) => setLatePenaltyPct(event.target.value)} /></div>

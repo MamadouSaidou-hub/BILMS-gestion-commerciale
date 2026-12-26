@@ -20,6 +20,19 @@ export function daysUntil(dateStr: string): number {
   return Math.round((target.getTime() - today.getTime()) / (24 * 60 * 60 * 1000))
 }
 
+export function daysBetween(fromDateStr: string, toDateStr: string): number {
+  const from = new Date(`${fromDateStr}T00:00:00Z`)
+  const to = new Date(`${toDateStr}T00:00:00Z`)
+  return Math.round((to.getTime() - from.getTime()) / (24 * 60 * 60 * 1000))
+}
+
+/** Slides a date range so it begins on `newStart`, keeping the exact same span. Correcting a
+ * lease's start date goes through here rather than recomputing the end from the contract duration:
+ * a renewed lease carries extra months on its end date, and recomputing would silently cancel them. */
+export function shiftDateRange(start: string, end: string, newStart: string): { startDate: string; endDate: string } {
+  return { startDate: newStart, endDate: addDays(end, daysBetween(start, newStart)) }
+}
+
 /** Rejects anything that isn't a real "YYYY-MM-DD" date — a free-text date column (e.g. an expense
  * date) silently accepts garbage like "xyz" otherwise, which then just drops out of every
  * period-filtered report (`new Date('xyz') >= start` is always false) instead of erroring. */

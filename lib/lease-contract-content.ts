@@ -1,4 +1,5 @@
 import { companyInfo } from './company-info'
+import { isValidDateString } from './dates'
 
 export type LeaseContractDetail = {
   id: number
@@ -46,18 +47,13 @@ function blank(value: string | null | undefined, fallback = '___________________
   return value && value.trim() ? value : fallback
 }
 
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
-
 // The contract is often drawn up after the parties actually signed, so its date has to be free —
 // including in the past. Anything unusable falls back to today rather than leaving the deed undated.
+// isValidDateString also rejects a day that does not exist, such as 2026-02-31, which would
+// otherwise parse and silently roll over to March 3rd — a date nobody chose.
 export function resolveContractDate(raw: string | string[] | undefined, today = new Date()) {
   const value = Array.isArray(raw) ? raw[0] : raw
-  if (value && ISO_DATE_PATTERN.test(value)) {
-    // A day that does not exist still parses: JS rolls 2026-02-31 over to March 3rd. Only the
-    // round-trip back to ISO rejects it, so the deed never bears a date nobody chose.
-    const parsed = new Date(`${value}T00:00:00Z`)
-    if (!Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value) return value
-  }
+  if (value && isValidDateString(value)) return value
   return today.toISOString().slice(0, 10)
 }
 

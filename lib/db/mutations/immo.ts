@@ -1,7 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { db } from '../client'
 import { buildingExpenses, buildings, leaseRenewals, leases, rentPayments, tenants, units } from '../schema'
-import { addMonths } from '@/lib/dates'
+import { addMonths, isValidDateString, shiftDateRange } from '@/lib/dates'
 import { writeAuditLog, type Actor } from './audit'
 
 type TenantBioInput = {
@@ -285,6 +285,47 @@ export async function updateLeaseContractTerms(
     throw new Error('Bail introuvable.')
   }
   return updated
+}
+
+// Correcting the start date of a lease already signed (wrong date keyed in, contract signed later
+// than recorded...). The end date slides by the same number of days instead of being recomputed
+// from durationMonths, so the months added by renewLease() survive the correction. Rent payments
+// are untouched: they are stored against an explicit period ("2026-11"), never derived from here.
+export async function updateLeaseStartDate(leaseId: number, startDate: string, actor: Actor, reason?: string) {
+  if (!isValidDateString(startDate)) {
+    throw new Error('Date de début invalide.')
+  }
+
+  return db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(leases).where(eq(leases.id, leaseId)).for('update')
+    if (!existing) {
+      throw new Error('Bail introuvable.')
+    }
+    // The edit form posts the start date on every save, so an unchanged one must stay a no-op —
+    // otherwise each tweak to the notice period or the guarantor would log a phantom date change.
+    if (existing.startDate === startDate) {
+      return existing
+    }
+
+    const shifted = shiftDateRange(existing.startDate, existing.endDate, startDate)
+    const [updated] = await tx
+      .update(leases)
+      .set({ startDate: shifted.startDate, endDate: shifted.endDate })
+      .where(eq(leases.id, leaseId))
+      .returning()
+
+    await writeAuditLog(tx, {
+      entityType: 'lease',
+      entityId: leaseId,
+      action: 'update',
+      actor,
+      reason,
+      beforeData: existing,
+      afterData: updated,
+    })
+
+    return updated
+  })
 }
 
 export async function renewLease(leaseId: number, additionalMonths: number, input: { date?: string | null } = {}) {

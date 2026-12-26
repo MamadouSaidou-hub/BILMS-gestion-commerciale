@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { updateLeaseContractTerms } from '@/lib/db/mutations'
+import { updateLeaseContractTerms, updateLeaseStartDate } from '@/lib/db/mutations'
 import { toApiErrorMessage } from '@/lib/api-error'
 import { getSessionContext, isAdmin } from '@/lib/session'
 
@@ -17,6 +17,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const body = await request.json()
 
   try {
+    // Moving the start date also moves the end date, so it goes through its own audited mutation
+    // rather than being folded into the plain contract-terms update.
+    if (typeof body.startDate === 'string' && body.startDate.trim()) {
+      const reason = typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim() : undefined
+      await updateLeaseStartDate(leaseId, body.startDate.trim(), { userId: ctx.userId, userName: ctx.userName }, reason)
+    }
+
     const lease = await updateLeaseContractTerms(leaseId, {
       noticeMonths: body.noticeMonths !== undefined && body.noticeMonths !== '' ? Number(body.noticeMonths) : undefined,
       latePenaltyPct: body.latePenaltyPct !== undefined && body.latePenaltyPct !== '' ? Number(body.latePenaltyPct) : undefined,
